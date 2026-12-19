@@ -1,17 +1,153 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DHARMA — The Swan</title><style>
-:root{--green:#a4ffad;--muted:#609e73}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at center,#102317 0%,#030805 75%);color:var(--green);font:16px 'Courier New',monospace}body:before{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#0005 4px);z-index:2}.panel{width:min(920px,94vw);padding:clamp(18px,4vw,40px);border:1px solid #34744a;background:#000b05eb;box-shadow:0 0 40px #176b3466}.top{display:flex;justify-content:space-between;gap:12px;padding-bottom:15px;border-bottom:1px solid var(--muted);font-size:12px;letter-spacing:2px}h1{text-align:center;font-size:clamp(20px,4vw,34px);font-weight:normal;letter-spacing:3px;margin:36px 0 8px;text-shadow:0 0 10px #6f9}.sub{text-align:center;color:#74ad83;font-size:12px;letter-spacing:2px}.waiting{text-align:center;font-size:clamp(15px,3vw,24px);margin:25px 0 10px;letter-spacing:2px;animation:pulse 2s infinite}.clock{text-align:center;font-size:clamp(40px,11vw,106px);letter-spacing:2px;margin:20px 0 30px;text-shadow:0 0 20px #5f8;font-variant-numeric:tabular-nums}.status{border:1px solid var(--muted);padding:12px;text-align:center;margin:15px auto 28px;max-width:560px;font-size:13px}.log{font-size:12px;color:#75a581;line-height:1.9;border-top:1px solid #285638;padding-top:16px}.footer{text-align:center;color:#386b48;font-size:10px;margin-top:22px;letter-spacing:2px}#station{display:none}#gate{text-align:center;padding:30px 0}input,button{font:inherit;background:#06140a;color:var(--green);border:1px solid var(--muted);padding:12px 15px}input{width:min(290px,80vw);text-align:center}button{cursor:pointer}button:hover{background:#12321b}#error{color:#ff8585;min-height:24px}@keyframes pulse{50%{opacity:.5;text-shadow:0 0 18px #5f8}}@media(prefers-reduced-motion:reduce){.waiting{animation:none}}@media(max-width:500px){.top{font-size:9px;letter-spacing:0}.clock{font-size:clamp(36px,10vw,65px)}}
-
-/* Responsive background: cover preserves the video's aspect ratio. */
-body{isolation:isolate;min-height:100vh;min-height:100svh}
-.video-background{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;z-index:-2;pointer-events:none}
-.video-shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(0,8,4,.28),rgba(0,8,4,.55));z-index:-1;pointer-events:none}
-.panel{background:rgba(0,12,6,.78);backdrop-filter:blur(4px)}
-@media(prefers-reduced-motion:reduce){.video-background{display:none}}
-</style></head><body><video class="video-background" id="background" autoplay loop muted playsinline preload="auto" aria-hidden="true"><source src="/background.mp4" type="video/mp4"></video><div class="video-shade" aria-hidden="true"></div><main class="panel"><div class="top"><span>DHARMA INITIATIVE</span><span>STATION 03 — THE SWAN</span></div><section id="gate"><h1>RESTRICTED ACCESS</h1><p class="sub">ENTER THE STATION ACCESS CODE</p><p><input id="code" type="password" placeholder="ACCESS CODE" autocomplete="off"></p><p><button id="enter">ENTER</button></p><p id="error"></p></section><section id="station"><h1>ELAPSED SYSTEM TIME</h1><div class="sub">SEQUENCE IN PROGRESS</div><div class="waiting">ОЖИДАЕМ ПОДКЛЮЧЕНИЕ ДИМЫ</div><div class="clock" id="clock">00:00:00</div><div class="status" id="status">SYSTEM ACTIVE — STOPWATCH RUNNING</div><div class="log">&gt; INITIATING STATION PROTOCOL...<br>&gt; MONITORING ELECTROMAGNETIC ACTIVITY<br>&gt; KEEP THE SYSTEM ONLINE<br>&gt; YOU ARE NOT ALONE</div></section><div class="footer">NAMASTE • DHARMA IS HERE FOR YOU</div></main><script>
-const bg=document.getElementById('background');if(matchMedia('(prefers-reduced-motion: reduce)').matches)bg.pause();
-const el=id=>document.getElementById(id);let origin=null,stamp=null,visible=false,expiry=0;
-function draw(){if(origin===null||!visible)return;if(performance.now()>=expiry){visible=false;el('station').style.display='none';el('gate').style.display='block';el('error').textContent='Время доступа истекло';return;}const t=Math.max(0,Math.floor(origin+(performance.now()-stamp)/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;el('clock').textContent=[h,m,s].map(x=>String(x).padStart(2,'0')).join(':')}
-async function sync(){try{const r=await fetch('/api/time',{cache:'no-store'});if(r.status===401){visible=false;el('station').style.display='none';el('gate').style.display='block';el('error').textContent='Срок доступа истёк или требуется вход';return}if(!r.ok)throw Error();const d=await r.json();origin=d.elapsed;stamp=performance.now();expiry=stamp+d.remaining_access*1000;visible=true;el('gate').style.display='none';el('station').style.display='block';el('status').textContent='SYSTEM ACTIVE — STOPWATCH RUNNING';draw()}catch(e){if(visible){origin=null;el('status').textContent='CONNECTION LOST — RECONNECTING'}}}
-async function login(){el('error').textContent='';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:el('code').value})});const d=await r.json();if(!r.ok)throw Error(d.error||'ACCESS DENIED');el('code').value='';await sync()}catch(e){el('error').textContent=e.message}}
-el('enter').addEventListener('click',login);el('code').addEventListener('keydown',e=>{if(e.key==='Enter')login()});setInterval(draw,250);setInterval(sync,5000);sync();
-</script></body></html>
+<!doctype html>
+<html lang="ru" data-preview="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111718">
+<title>DHARMA — ожидание подключения</title>
+<style>
+:root{
+ color-scheme:dark;
+ --digit-w:clamp(36px,10.7vw,87px);
+ --digit-h:clamp(59px,15.7vw,128px);
+ --gap:clamp(4px,1vw,8px);
+ --ivory:#ebe2cd;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;justify-content:center;padding:clamp(14px,4vw,36px);padding-bottom:max(6vh,env(safe-area-inset-bottom));background:#18201f;color:#f2eee5;isolation:isolate}
+.bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;z-index:-3;pointer-events:none}
+.shade{position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(180deg,rgba(8,13,16,.035) 0%,rgba(8,13,16,.07) 58%,rgba(8,13,16,.24) 100%)}
+.station-id{position:fixed;top:max(20px,env(safe-area-inset-top));left:clamp(16px,4vw,42px);display:flex;align-items:center;gap:12px;padding:8px 13px;background:#171c1de3;border-left:2px solid #aac3a4;font:600 11px/1.3 "Courier New",monospace;letter-spacing:.16em;color:#e3e7df}
+.station-id::before{content:"";height:7px;width:7px;background:#a5c4a0;border-radius:50%;box-shadow:0 0 7px #c5e1b080}
+.instrument{width:max-content;max-width:100%;padding:clamp(13px,3vw,26px) clamp(12px,3vw,30px) 15px;border:1px solid #646760;border-top-color:#96988b;border-radius:5px;background:linear-gradient(165deg,rgba(36,41,40,.88),rgba(17,21,21,.93));box-shadow:0 18px 35px #10141063,inset 0 1px 0 #f0eee418}
+.instrument[hidden],section[hidden]{display:none}
+.waiting{font:600 clamp(12px,2.4vw,18px)/1.4 "Courier New",monospace;letter-spacing:.065em;margin:0 0 17px;text-align:center;color:#e8e8d9;max-width:100%}
+.clock{display:flex;align-items:center;justify-content:center;gap:var(--gap);margin:0 auto}
+.pair{display:flex;gap:var(--gap)}
+.colon{width:clamp(8px,2.5vw,20px);height:var(--digit-h);display:grid;align-content:center;justify-items:center;gap:clamp(12px,3vw,23px)}
+.colon i{width:clamp(4px,.9vw,8px);height:clamp(7px,1.3vw,12px);background:#d2cbb9;box-shadow:inset 0 1px 1px #fff5,0 1px 3px #0009;border-radius:2px}
+.digit{width:var(--digit-w);height:var(--digit-h);position:relative;perspective:calc(var(--digit-h) * 2.2);border-radius:5px;background:#0d1010;box-shadow:0 3px 4px #0007,0 0 0 1px #85868044}
+.half,.flap{position:absolute;left:1px;right:1px;height:50%;overflow:hidden;backface-visibility:hidden;border-radius:4px;box-shadow:inset 0 1px 0 #ffffff17}
+.top,.flip-out{top:0;background:linear-gradient(180deg,#454744 0%,#343634 73%,#2d302f 100%);border-bottom:1px solid #111313;border-radius:4px 4px 1px 1px}
+.bottom,.flip-in{bottom:0;background:linear-gradient(180deg,#303332 0%,#3b3e3a 75%,#444641 100%);border-top:1px solid #575951;border-radius:1px 1px 4px 4px}
+.n{display:flex;align-items:center;justify-content:center;position:absolute;left:0;right:0;height:var(--digit-h);font-family:"Arial Narrow","Roboto Condensed","Liberation Sans Narrow",Arial,sans-serif;font-stretch:condensed;font-weight:700;font-size:calc(var(--digit-h) * .79);line-height:1;color:var(--ivory);font-variant-numeric:tabular-nums;letter-spacing:-.06em;text-shadow:0 2px 1px #090a09a0;padding-right:.045em}
+.top .n,.flip-out .n{top:0}
+.bottom .n,.flip-in .n{bottom:0}
+.digit:after{content:"";pointer-events:none;position:absolute;z-index:5;left:1px;right:1px;top:calc(50% - .5px);height:1px;background:#101111;box-shadow:0 1px 0 #a6a99b30}
+.hinge{position:absolute;z-index:6;top:calc(50% - 5px);width:3px;height:10px;background:linear-gradient(#8e8e80,#333734 50%,#6e7065);border:1px solid #171917;border-radius:1px;pointer-events:none}
+.hinge.left{left:0}.hinge.right{right:0}
+.flap{display:none;pointer-events:none;z-index:3;will-change:transform}
+.digit.turn .flip-out{display:block;transform-origin:center bottom;animation:flipOut .15s cubic-bezier(.44,.03,.77,.58) both}
+.digit.turn .flip-in{display:block;transform-origin:center top;animation:flipIn .19s .15s cubic-bezier(.23,.71,.37,1) both}
+@keyframes flipOut{from{transform:rotateX(0deg)}to{transform:rotateX(-90deg);filter:brightness(.7)}}
+@keyframes flipIn{from{transform:rotateX(90deg);filter:brightness(.74)}to{transform:rotateX(0deg);filter:brightness(1)}}
+.units{display:grid;grid-template-columns:repeat(3,1fr);margin:9px 5px 0;text-align:center;font:600 9px/1.35 "Courier New",monospace;letter-spacing:.17em;color:#b9bcb0}
+.status{margin:15px 0 0;padding-top:10px;border-top:1px solid #777b6e55;display:flex;align-items:center;justify-content:center;gap:8px;font:500 11px/1.4 "Courier New",monospace;letter-spacing:.06em;color:#c2cbbd;text-align:center}
+.status:before{content:"";display:inline-block;width:6px;height:6px;flex-shrink:0;background:#a0bf8f;border-radius:50%}
+.status.offline{color:#ebc49b}.status.offline:before{background:#dcb37c}
+.gate{width:min(360px,100%);text-align:left}
+.gate h1{font-size:20px;font-weight:600;letter-spacing:.025em;margin:0 0 8px}
+.gate p{font-size:13px;color:#c2cbbd;margin:0 0 18px;line-height:1.45}
+label{display:block;font:600 10px/1.3 "Courier New",monospace;letter-spacing:.13em;color:#c9cfc1;margin-bottom:8px}
+.gate input,.gate button{font:inherit;width:100%;min-height:44px;border-radius:3px;border:1px solid #858d81;color:#e8eee1}
+.gate input{background:#101615;padding:11px 12px;outline:none}
+.gate input:focus{border-color:#d6e6cb;box-shadow:0 0 0 2px #b1c8a83d}
+.gate button{margin-top:10px;background:#c9d4bf;color:#172019;font-size:13px;font-weight:700;cursor:pointer}
+.gate button:disabled{opacity:.55}
+#error{font-size:12px;color:#f3c8a7;min-height:18px;margin:12px 0 0}
+@media (max-width:480px){body{padding:10px;padding-bottom:max(9vh,env(safe-area-inset-bottom))}.station-id{left:12px;top:max(12px,env(safe-area-inset-top));font-size:9px;gap:8px;padding:7px 9px}.waiting{margin-bottom:13px;letter-spacing:.025em}.status{font-size:10px}.units{font-size:8px;letter-spacing:.1em}}
+@media (max-height:430px) and (orientation:landscape){body{padding-bottom:10px;--digit-h:74px;--digit-w:50px}.station-id{top:9px;left:12px}.instrument{padding:10px 18px}.waiting{margin-bottom:8px}.status{margin-top:7px;padding-top:6px}.units{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){.digit.turn .flip-out,.digit.turn .flip-in{display:none;animation:none}}
+</style>
+</head>
+<body>
+<video class="bg" id="background" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="./background.mp4" type="video/mp4"></video>
+<div class="shade" aria-hidden="true"></div>
+<div class="station-id">DHARMA · STATION 03</div>
+<main class="instrument" id="panel">
+<section class="gate" id="gate">
+<h1>Закрытый доступ</h1><p>Введите код, полученный от организатора.</p>
+<form id="loginForm"><label for="code">КОД ДОСТУПА</label><input id="code" type="password" autocomplete="off" required><button id="enter" type="submit">Войти</button></form>
+<p id="error" role="status"></p>
+</section>
+<section id="station" hidden>
+<h1 class="waiting">ОЖИДАЕМ ПОДКЛЮЧЕНИЕ ДИМЫ</h1>
+<div id="clock" class="clock" role="timer" aria-label="00:00:00"></div>
+<div class="units" aria-hidden="true"><span>ЧАСЫ</span><span>МИНУТЫ</span><span>СЕКУНДЫ</span></div>
+<div id="status" class="status">СЕАНС АКТИВЕН</div>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const preview=document.documentElement.dataset.preview==='true';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const clock=$('clock'),digits=[];
+function half(css){const d=document.createElement('div');d.className=css;const n=document.createElement('span');n.className='n';n.textContent='0';d.append(n);return d}
+for(let group=0;group<3;group++){
+ if(group){const separator=document.createElement('div');separator.className='colon';separator.setAttribute('aria-hidden','true');separator.innerHTML='<i></i><i></i>';clock.append(separator)}
+ const pair=document.createElement('div');pair.className='pair';pair.setAttribute('aria-hidden','true');clock.append(pair);
+ for(let i=0;i<2;i++){
+  const d=document.createElement('div');d.className='digit';const top=half('half top'),bottom=half('half bottom'),out=half('flap flip-out'),incoming=half('flap flip-in');
+  d.append(top,bottom,out,incoming);for(const side of ['left','right']){const hinge=document.createElement('span');hinge.className='hinge '+side;d.append(hinge)}
+  pair.append(d);digits.push({d,top:top.firstChild,bottom:bottom.firstChild,out:out.firstChild,incoming:incoming.firstChild,value:'0',timeout:null})
+ }
+}
+function setDigit(card,value,animate){
+ if(card.value===value)return;
+ clearTimeout(card.timeout);card.d.classList.remove('turn');
+ const old=card.value;card.value=value;card.top.textContent=value;
+ if(!animate||reduced.matches){card.bottom.textContent=value;return}
+ card.bottom.textContent=old;card.out.textContent=old;card.incoming.textContent=value;
+ // Reflow only the changed card to restart a short transform animation.
+ void card.d.offsetWidth;card.d.classList.add('turn');
+ card.timeout=setTimeout(()=>{card.bottom.textContent=value;card.d.classList.remove('turn')},365);
+}
+let reference=null,stamp=0,expires=Infinity,last=-1,visible=false,inFlight=false;
+const fmt=t=>String(t).padStart(2,'0');
+function setDisplay(total,instant=false){
+ const h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;
+ if(h>99){clock.setAttribute('aria-label',h+':'+fmt(m)+':'+fmt(s));}
+ const display=fmt(h%100)+fmt(m)+fmt(s);
+ digits.forEach((card,i)=>setDigit(card,display[i],!instant&&last>=0));
+ clock.setAttribute('aria-label',fmt(h)+':'+fmt(m)+':'+fmt(s));last=total;
+}
+function showClock(){visible=true;$('gate').hidden=true;$('station').hidden=false}
+function showGate(message=''){visible=false;reference=null;last=-1;$('station').hidden=true;$('gate').hidden=false;$('error').textContent=message}
+function draw(){
+ if(!visible)return;
+ const now=performance.now();
+ if(now>=expires){showGate('Время доступа истекло');return}
+ if(reference===null)return;
+ const total=Math.max(0,Math.floor(reference+(now-stamp)/1000));
+ if(total!==last)setDisplay(total);
+}
+async function sync(initial=false){
+ if(inFlight)return false;
+ inFlight=true;
+ try{
+  const r=await fetch('/api/time',{cache:'no-store'});
+  if(r.status===401){showGate(initial?'':'Требуется вход или срок доступа истёк');return false}
+  if(!r.ok)throw Error('offline');
+  const data=await r.json();stamp=performance.now();reference=data.elapsed;expires=stamp+data.remaining_access*1000;showClock();
+  $('status').textContent='СЕАНС АКТИВЕН';$('status').classList.remove('offline');draw();return true;
+ }catch(e){if(visible){reference=null;$('status').textContent='НЕТ СВЯЗИ · ПОВТОРНОЕ ПОДКЛЮЧЕНИЕ';$('status').classList.add('offline')}else $('error').textContent='Сервер недоступен. Повторите попытку.';return false}
+ finally{inFlight=false}
+}
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('error').textContent='';$('enter').disabled=true;
+ try{
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:$('code').value})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'Доступ запрещён');
+  $('code').value='';await sync();
+ }catch(e){$('error').textContent=e.message}
+ finally{$('enter').disabled=false}
+});
+if(preview){reference=0;stamp=performance.now();showClock();$('status').textContent='ЛОКАЛЬНЫЙ ПРЕДПРОСМОТР';draw()}
+else{sync(true);setInterval(()=>{if(visible)sync()},5000)}
+setInterval(draw,125);
+function updateVideo(){if(reduced.matches)$('background').pause();else $('background').play().catch(()=>{})}
+reduced.addEventListener?.('change',updateVideo);updateVideo();
+</script>
+</body></html>
