@@ -1,7 +1,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from datetime import datetime
-import hashlib, hmac, json, os, time, threading
+import hashlib, hmac, json, os, time, threading, re
 from pathlib import Path
 
 CODE=os.environ['ACCESS_CODE'].encode()
@@ -14,6 +14,7 @@ START=dt.timestamp()
 END=START+int(os.environ.get('ACCESS_MINUTES','60'))*60
 if END<=START: raise ValueError('ACCESS_MINUTES must be positive')
 PAGE=(Path(__file__).parent/'index.html').read_bytes()
+VIDEO=Path(__file__).parent/'background.mp4'
 SIG=hmac.new(SECRET,str(START).encode()+b'|'+str(END).encode()+b'|'+CODE,hashlib.sha256).hexdigest()
 LOCK=threading.Lock()
 FAILURES=[]
@@ -40,7 +41,47 @@ class Handler(BaseHTTPRequestHandler):
             c=SimpleCookie(self.headers.get('Cookie',''))
             return START<=time.time()<END and hmac.compare_digest(c['session'].value.encode(),SIG.encode())
         except (KeyError,ValueError):return False
+    def serve_video(self):
+        size=VIDEO.stat().st_size
+        start,end=0,size-1
+        status=200
+        header=self.headers.get('Range')
+        if header:
+            match=re.fullmatch(r'bytes=(\d*)-(\d*)',header)
+            if match:
+                a,b=match.groups()
+                if a:
+                    start=int(a);end=min(size-1,int(b)) if b else size-1
+                elif b and int(b)>0:
+                    start=max(0,size-int(b))
+                else: start=size
+            else: start=size
+            if start>=size or start>end:
+                self.send_response(416)
+                self.send_header('Content-Range',f'bytes */{size}')
+                self.send_header('Content-Length','0')
+                self.end_headers();return
+            status=206
+        length=end-start+1
+        self.send_response(status)
+        self.send_header('Content-Type','video/mp4')
+        self.send_header('Accept-Ranges','bytes')
+        self.send_header('Content-Length',str(length))
+        self.send_header('Cache-Control','public, max-age=3600')
+        self.send_header('X-Content-Type-Options','nosniff')
+        if status==206:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+        self.end_headers()
+        if self.command=='HEAD':return
+        try:
+            with VIDEO.open('rb') as f:
+                f.seek(start)
+                while length:
+                    block=f.read(min(length,65536))
+                    if not block:break
+                    self.wfile.write(block);length-=len(block)
+        except (BrokenPipeError,ConnectionResetError,TimeoutError):pass
     def do_GET(self):
+        if self.path=='/background.mp4':return self.serve_video()
         if self.path=='/health':return self.reply(200,{'ok':True})
         if self.path in ('/','/index.html'):return self.reply(200,PAGE,'text/html; charset=utf-8')
         if self.path=='/api/time':
