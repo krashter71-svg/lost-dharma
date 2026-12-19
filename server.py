@@ -5,7 +5,7 @@ import hashlib, hmac, json, os, time, threading, re
 from pathlib import Path
 
 CODE=os.environ['ACCESS_CODE'].encode()
-if len(CODE)<12: raise ValueError('ACCESS_CODE must be at least 12 characters')
+if len(CODE)<8: raise ValueError('ACCESS_CODE must be at least 8 characters')
 SECRET=os.environ['SESSION_SECRET'].encode()
 if len(SECRET)<32: raise ValueError('SESSION_SECRET must be at least 32 characters')
 dt=datetime.fromisoformat(os.environ['START_AT'].replace('Z','+00:00'))
